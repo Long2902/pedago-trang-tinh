@@ -344,8 +344,8 @@ pub fn tool_definitions() -> Vec<Value> {
         tool(
             "new_workbook",
             "New workbook",
-            "Create a new workbook and make it active: blank, or a built-in sample (\"budget\", \"sales\", \"grades\").",
-            obj(json!({"sample": enumeration("Sample workbook", &["budget", "sales", "grades"])}), &[]),
+            "Create a new workbook and make it active: blank, or a built-in sample (\"budget\", \"sales\", \"grades\", \"pedago_so_diem\").",
+            obj(json!({"sample": enumeration("Sample workbook", &["budget", "sales", "grades", "pedago_so_diem"])}), &[]),
             false,
         ),
         tool(

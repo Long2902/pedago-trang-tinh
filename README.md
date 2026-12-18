@@ -1,4 +1,4 @@
-> **Independent modified build:** gridcraft has been customized. Not an official ArtCraft release, and not endorsed by ArtCraft. The original upstream project remains attributed below.
+> **Independent modified build — Pedago Trang Tính (Pedago Office):** Customized Vietnamese education & office edition based on GridCraft (`https://github.com/Long2902/pedago-trang-tinh`). Not an official ArtCraft release, and not endorsed by ArtCraft. The original upstream project remains attributed below.
 
 <p align="center">
   <a href="https://getartcraft.com/">

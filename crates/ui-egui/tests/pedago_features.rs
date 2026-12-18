@@ -28,11 +28,11 @@ fn mock_info() -> UpdateInfo {
     UpdateInfo {
         current_version: "0.9.0".into(),
         latest_version: "0.9.5".into(),
-        release_url: "https://github.com/Long2902/gridcraft/releases/tag/v0.9.5".into(),
+        release_url: "https://github.com/Long2902/pedago-trang-tinh/releases/tag/v0.9.5".into(),
         release_notes: "Fixes".into(),
         asset_name: Some("gridcraft-0.9.5-windows-x64.msi".into()),
-        asset_url: Some("https://github.com/Long2902/gridcraft/releases/download/v0.9.5/gridcraft-0.9.5-windows-x64.msi".into()),
-        checksums_url: Some("https://github.com/Long2902/gridcraft/releases/download/v0.9.5/SHA256SUMS.txt".into()),
+        asset_url: Some("https://github.com/Long2902/pedago-trang-tinh/releases/download/v0.9.5/gridcraft-0.9.5-windows-x64.msi".into()),
+        checksums_url: Some("https://github.com/Long2902/pedago-trang-tinh/releases/download/v0.9.5/SHA256SUMS.txt".into()),
         expected_sha256: Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into()),
         asset_size: Some(1024),
         install_kind: InstallKind::WindowsMsi,
@@ -135,6 +135,7 @@ fn updater_banner_absent_by_default_and_guards_unsaved_changes_when_wired() {
     h_default.state_mut().open_dialog("about", json!({}));
     h_default.run_steps(2);
     assert!(h_default.query_by_label("Check for Updates").is_none());
+    assert!(h_default.query_by_label("Pedago Trang Tính").is_some(), "About dialog must display Pedago Trang Tính heading");
 
     // 2. Wired updater service: banner survives show_open_warnings and guards dirty workbooks.
     let installed = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -164,7 +165,8 @@ fn updater_banner_absent_by_default_and_guards_unsaved_changes_when_wired() {
     h.state_mut().update_ui.trigger_startup_check();
     h.run_steps(4);
 
-    // Banner is visible AND survives show_open_warnings({}) clearing app.notice.
+    // Banner is visible with Pedago Trang Tính branding AND survives show_open_warnings({}) clearing app.notice.
+    assert!(h.query_by_label("Pedago Trang Tính v0.9.5 is available (current: v0.9.0).").is_some());
     assert!(h.query_by_label("Download & Update").is_some());
     h.state_mut().show_open_warnings(&json!({}));
     h.run_steps(2);
@@ -195,7 +197,7 @@ fn updater_banner_absent_by_default_and_guards_unsaved_changes_when_wired() {
     assert_eq!(installed.lock().unwrap().as_slice(), &["/tmp/mock.msi"]);
 
     // 3. Save & Update commits active edit and saves a path-backed dirty workbook, then installs cleanly.
-    let saved_path = std::env::temp_dir().join(format!("duylong-updater-save-test-{}.xlsx", std::process::id()));
+    let saved_path = std::env::temp_dir().join(format!("pedago-updater-save-test-{}.xlsx", std::process::id()));
     let _ = std::fs::remove_file(&saved_path);
     let installed2 = Arc::new(Mutex::new(Vec::<String>::new()));
     let cap2 = installed2.clone();

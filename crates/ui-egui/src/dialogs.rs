@@ -773,7 +773,7 @@ impl Dialog {
             "commandSearch" => Dialog::custom("commandSearch", "Search Commands", json!({})),
             "agents" => Dialog::custom("agents", "Agent Control", json!({})),
             "about" => {
-                let mut d = Dialog::custom("about", "About DuyLong Excel", json!({}));
+                let mut d = Dialog::custom("about", "About Pedago Trang Tính", json!({}));
                 d.tab = match p("tab").as_str() {
                     Some("Contributors") if false => "Contributors".into(),
                     Some("Models") if false => "Models".into(),
@@ -876,7 +876,7 @@ impl Dialog {
             "pickList" => Dialog::custom("pickList", "Pick From List", json!({})),
             "saveCopy" => Dialog::custom("saveCopy", "Save a Copy", json!({"format": p("format")})),
             "saveChanges" => Dialog::custom("saveChanges", "Save Changes?", json!({"title": p("title")})),
-            "start" => Dialog::custom("start", "DuyLong Excel", json!({})),
+            "start" => Dialog::custom("start", "Pedago Trang Tính", json!({})),
             "comments" => {
                 app.grid.pane = None;
                 app.run_or_alert("review.showComments", json!({"on": true}));
@@ -1602,11 +1602,11 @@ fn about(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
             egui::ScrollArea::horizontal().id_salt("craft-about-grid-models").show(ui, crate::credits::models_ui);
         }
         _ => {
-            ui.heading("DuyLong Excel");
+            ui.heading("Pedago Trang Tính");
             ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
             ui.add_space(4.0);
             // Mô tả About đã được ẩn (chỉ giữ lại thông tin pháp lý bắt buộc).
-            ui.hyperlink_to("Mã nguồn trên GitHub", "https://github.com/Long2902/gridcraft");
+            ui.hyperlink_to("Mã nguồn trên GitHub", "https://github.com/Long2902/pedago-trang-tinh");
             if app.services.updater.is_some() {
                 ui.add_space(10.0);
                 ui.separator();

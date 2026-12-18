@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=DuyLong Excel
+Name=Pedago Trang Tính
 GenericName=Spreadsheet
-Comment=Bảng tính
+Comment=Bảng tính thông minh — Pedago Office
 Exec=gridcraft %F
 TryExec=gridcraft
 Icon=ai.storyteller.gridcraft

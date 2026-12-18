@@ -14,9 +14,9 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/gridcraft.ico")
-        .set("ProductName", "DuyLong Excel")
-        .set("FileDescription", "Bảng tính")
-        .set("CompanyName", "Đỗ Duy Long")
+        .set("ProductName", "Pedago Trang Tính")
+        .set("FileDescription", "Bảng tính thông minh — Pedago Office")
+        .set("CompanyName", "Pedago Office")
         .set("LegalCopyright", "Copyright (c) the GridCraft authors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "gridcraft.exe")
         .set("InternalName", "gridcraft");

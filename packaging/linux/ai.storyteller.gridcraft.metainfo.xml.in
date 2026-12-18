@@ -5,8 +5,8 @@
   <id>ai.storyteller.gridcraft</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
-  <name>DuyLong Excel</name>
-  <summary>Calculate, analyse and chart data in workbooks</summary>
+  <name>Pedago Trang Tính</name>
+  <summary>Bảng tính thông minh — Pedago Office</summary>
   <developer id="ai.storyteller">
     <name>Learning Machines LLC</name>
   </developer>

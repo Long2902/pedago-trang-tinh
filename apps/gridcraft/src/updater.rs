@@ -1,4 +1,4 @@
-//! Native auto-updater backed by GitHub Releases (`Long2902/gridcraft`).
+//! Native auto-updater backed by GitHub Releases (`Long2902/pedago-trang-tinh`).
 //!
 //! Zero external HTTP/TLS/crypto crates: HTTPS uses the OS-native `curl` (and PowerShell fallback
 //! on Windows) and SHA-256 verification uses a pure safe-Rust FIPS 180-4 implementation.
@@ -15,9 +15,9 @@ use std::time::Duration;
 use gridcraft_ui_egui::updater::{InstallKind, UpdateEvent, UpdateInfo, UpdaterService};
 use serde_json::Value as Json;
 
-pub const DEFAULT_RELEASE_API_URL: &str = "https://api.github.com/repos/Long2902/gridcraft/releases/latest";
-pub const UPDATE_URL_ENV: &str = "DUYLONG_UPDATE_URL";
-pub const DISABLE_AUTO_UPDATE_ENV: &str = "DUYLONG_DISABLE_AUTO_UPDATE";
+pub const DEFAULT_RELEASE_API_URL: &str = "https://api.github.com/repos/Long2902/pedago-trang-tinh/releases/latest";
+pub const UPDATE_URL_ENV: &str = "PEDAGO_UPDATE_URL";
+pub const DISABLE_AUTO_UPDATE_ENV: &str = "PEDAGO_DISABLE_AUTO_UPDATE";
 
 const ALLOWED_GITHUB_HOSTS: [&str; 6] = [
     "api.github.com",
@@ -339,7 +339,7 @@ pub fn parse_sha256sums(content: &str, asset_name: &str) -> Option<String> {
 // ================================================================ URL security
 
 /// Validates an update URL: strict HTTPS + GitHub host allowlist in production; allows custom
-/// `https://` or loopback `http://127.0.0.1|localhost|[::1]` when `allow_custom` (`DUYLONG_UPDATE_URL`) is true.
+/// `https://` or loopback `http://127.0.0.1|localhost|[::1]` when `allow_custom` (`PEDAGO_UPDATE_URL`) is true.
 pub fn validate_url(url: &str, allow_custom: bool) -> Result<(), String> {
     let u = url.trim();
     if u.is_empty() || u.chars().any(|c| c.is_control() || c.is_whitespace()) {
@@ -381,7 +381,7 @@ pub fn validate_url(url: &str, allow_custom: bool) -> Result<(), String> {
     }
     let host_lc = host.to_ascii_lowercase();
     if !https {
-        // Plain HTTP is only allowed on loopback for offline tests when DUYLONG_UPDATE_URL is set.
+        // Plain HTTP is only allowed on loopback for offline tests when PEDAGO_UPDATE_URL is set.
         if matches!(host_lc.as_str(), "127.0.0.1" | "localhost" | "[::1]") {
             return Ok(());
         }
@@ -481,7 +481,7 @@ pub fn parse_release(
     if !is_newer(current_version, &latest_clean) {
         return Ok(None);
     }
-    let release_url = doc.get("html_url").and_then(Json::as_str).unwrap_or("https://github.com/Long2902/gridcraft/releases").to_string();
+    let release_url = doc.get("html_url").and_then(Json::as_str).unwrap_or("https://github.com/Long2902/pedago-trang-tinh/releases").to_string();
     validate_url(&release_url, allow_custom)?;
     let release_notes = doc.get("body").and_then(Json::as_str).unwrap_or("").to_string();
 
@@ -571,7 +571,7 @@ fn select_asset(assets: &[ReleaseAsset], target_os: &str, target_arch: &str, pre
 // ================================================================ OS-native HTTPS transport
 
 fn user_agent() -> String {
-    format!("DuyLongExcel/{}", env!("CARGO_PKG_VERSION"))
+    format!("PedagoTrangTinh/{}", env!("CARGO_PKG_VERSION"))
 }
 
 fn apply_hidden_window(cmd: &mut Command) {
@@ -649,17 +649,9 @@ pub fn fetch_text(url: &str, accept_json: bool, allow_custom: bool) -> Result<St
     }
 }
 
-/// Streams a URL to `out_path` via .NET `HttpWebRequest` inside a hidden PowerShell process,
-/// enforcing per-hop redirect validation (no HTTPS→HTTP downgrade, strict GitHub host allowlist
-/// in production) and writing raw bytes without console codepage or PowerShell 5.1 `.Content` issues.
-#[cfg(target_os = "windows")]
-fn powershell_http_download(url: &str, out_path: &Path, accept_json: bool, timeout_ms: u32, allow_custom: bool) -> Result<(), String> {
-    validate_url(url, allow_custom)?;
-    if let Some(parent) = out_path.parent() {
-        create_private_dir(parent)?;
-    }
-    let _ = fs::remove_file(out_path);
-    let script = r#"
+#[cfg(any(target_os = "windows", test))]
+fn windows_http_download_script() -> &'static str {
+    r#"
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -671,18 +663,18 @@ $allowed = @(
   'github-releases.githubusercontent.com',
   'raw.githubusercontent.com'
 )
-$allowCustom = ($env:DUYLONG_ALLOW_CUSTOM -eq '1')
-$uri = [Uri]$env:DUYLONG_DL_URL
+$allowCustom = ($env:PEDAGO_ALLOW_CUSTOM -eq '1')
+$uri = [Uri]$env:PEDAGO_DL_URL
 $startedHttps = ($uri.Scheme -eq 'https')
-$timeoutMs = [int]$env:DUYLONG_DL_TIMEOUT_MS
+$timeoutMs = [int]$env:PEDAGO_DL_TIMEOUT_MS
 $resp = $null
 try {
   for ($hop = 0; $hop -le 10; $hop++) {
     $req = [System.Net.HttpWebRequest]::Create($uri)
     $req.Method = 'GET'
     $req.AllowAutoRedirect = $false
-    $req.UserAgent = $env:DUYLONG_DL_UA
-    $req.Accept = $env:DUYLONG_DL_ACCEPT
+    $req.UserAgent = $env:PEDAGO_DL_UA
+    $req.Accept = $env:PEDAGO_DL_ACCEPT
     $req.Timeout = $timeoutMs
     $req.ReadWriteTimeout = $timeoutMs
     try {
@@ -723,7 +715,7 @@ try {
       throw "HTTP request failed with status $code"
     }
     $inStream = $resp.GetResponseStream()
-    $outStream = [System.IO.File]::Create($env:DUYLONG_DL_OUT)
+    $outStream = [System.IO.File]::Create($env:PEDAGO_DL_OUT)
     try {
       $inStream.CopyTo($outStream)
     } finally {
@@ -736,16 +728,28 @@ try {
 } finally {
   if ($null -ne $resp) { $resp.Dispose() }
 }
-"#;
+"#
+}
+
+/// Streams a URL to `out_path` via .NET `HttpWebRequest` inside a hidden PowerShell process,
+/// enforcing per-hop redirect validation (no HTTPS→HTTP downgrade, strict GitHub host allowlist
+/// in production) and writing raw bytes without console codepage or PowerShell 5.1 `.Content` issues.
+#[cfg(target_os = "windows")]
+fn powershell_http_download(url: &str, out_path: &Path, accept_json: bool, timeout_ms: u32, allow_custom: bool) -> Result<(), String> {
+    validate_url(url, allow_custom)?;
+    if let Some(parent) = out_path.parent() {
+        create_private_dir(parent)?;
+    }
+    let _ = fs::remove_file(out_path);
     let mut cmd = Command::new("powershell.exe");
     apply_hidden_window(&mut cmd);
-    cmd.env("DUYLONG_DL_URL", url)
-        .env("DUYLONG_DL_OUT", out_path)
-        .env("DUYLONG_DL_UA", user_agent())
-        .env("DUYLONG_DL_ACCEPT", if accept_json { "application/vnd.github+json" } else { "*/*" })
-        .env("DUYLONG_DL_TIMEOUT_MS", timeout_ms.to_string())
-        .env("DUYLONG_ALLOW_CUSTOM", if allow_custom { "1" } else { "0" })
-        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script]);
+    cmd.env("PEDAGO_DL_URL", url)
+        .env("PEDAGO_DL_OUT", out_path)
+        .env("PEDAGO_DL_UA", user_agent())
+        .env("PEDAGO_DL_ACCEPT", if accept_json { "application/vnd.github+json" } else { "*/*" })
+        .env("PEDAGO_DL_TIMEOUT_MS", timeout_ms.to_string())
+        .env("PEDAGO_ALLOW_CUSTOM", if allow_custom { "1" } else { "0" })
+        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", windows_http_download_script()]);
     let out = cmd.output().map_err(|e| format!("powershell fallback failed: {e}"))?;
     if out.status.success() {
         Ok(())
@@ -952,32 +956,32 @@ fn update_cache_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
         if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
-            return PathBuf::from(local).join("DuyLong Excel").join("updates");
+            return PathBuf::from(local).join("Pedago Office").join("Pedago Trang Tinh").join("updates");
         }
-        std::env::temp_dir().join("duylong-excel-updates")
+        std::env::temp_dir().join("pedago-trang-tinh-updates")
     }
     #[cfg(target_os = "macos")]
     {
         if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-            return PathBuf::from(home).join("Library").join("Caches").join("GridCraft").join("updates");
+            return PathBuf::from(home).join("Library").join("Caches").join("PedagoTrangTinh").join("updates");
         }
-        std::env::temp_dir().join("duylong-excel-updates")
+        std::env::temp_dir().join("pedago-trang-tinh-updates")
     }
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
         if let Some(xdg) = std::env::var_os("XDG_CACHE_HOME").filter(|v| !v.is_empty()) {
-            return PathBuf::from(xdg).join("gridcraft").join("updates");
+            return PathBuf::from(xdg).join("pedago-trang-tinh").join("updates");
         }
         if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-            return PathBuf::from(home).join(".cache").join("gridcraft").join("updates");
+            return PathBuf::from(home).join(".cache").join("pedago-trang-tinh").join("updates");
         }
-        std::env::temp_dir().join("duylong-excel-updates")
+        std::env::temp_dir().join("pedago-trang-tinh-updates")
     }
 }
 
 fn spawn_check(current_version: String, ctx: egui::Context) -> Receiver<UpdateEvent> {
     let (tx, rx) = mpsc::channel();
-    let _ = thread::Builder::new().name("duylong-update-check".into()).spawn(move || {
+    let _ = thread::Builder::new().name("pedago-update-check".into()).spawn(move || {
         let (endpoint, allow_custom) = endpoint_and_custom();
         let preferred = detect_install_kind();
         let ev = match check_latest_from(&endpoint, &current_version, allow_custom, std::env::consts::OS, std::env::consts::ARCH, preferred) {
@@ -996,7 +1000,7 @@ fn spawn_check(current_version: String, ctx: egui::Context) -> Receiver<UpdateEv
 
 fn spawn_download(mut info: UpdateInfo, ctx: egui::Context) -> Receiver<UpdateEvent> {
     let (tx, rx) = mpsc::channel();
-    let _ = thread::Builder::new().name("duylong-update-download".into()).spawn(move || {
+    let _ = thread::Builder::new().name("pedago-update-download".into()).spawn(move || {
         let (_, allow_custom) = endpoint_and_custom();
         let dir = update_cache_dir();
         let tx_prog = tx.clone();
@@ -1042,6 +1046,29 @@ pub fn install_update(info: &UpdateInfo, file_path: &Path) -> Result<(), String>
     }
 }
 
+#[cfg(any(target_os = "windows", test))]
+fn windows_msi_script() -> &'static str {
+    r#"
+param([int]$AppPid, [string]$MsiPath, [string]$ExePath, [string]$FallbackExe = '')
+$ErrorActionPreference = 'Stop'
+if ($MsiPath.Contains('"')) { throw 'Invalid MSI path' }
+for ($i = 0; $i -lt 120; $i++) {
+  if (-not (Get-Process -Id $AppPid -ErrorAction SilentlyContinue)) { break }
+  Start-Sleep -Milliseconds 500
+}
+$quotedMsi = '"' + $MsiPath + '"'
+$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $quotedMsi, '/passive', '/norestart') -Wait -PassThru
+$code = $p.ExitCode
+if ($code -eq 0 -or $code -eq 3010) {
+  if ($ExePath -and (Test-Path -LiteralPath $ExePath)) {
+    Start-Process -FilePath $ExePath
+  } elseif ($FallbackExe -and (Test-Path -LiteralPath $FallbackExe)) {
+    Start-Process -FilePath $FallbackExe
+  }
+}
+"#
+}
+
 fn install_windows_msi(msi_path: &Path) -> Result<(), String> {
     if !msi_path.exists() {
         return Err("downloaded MSI installer is missing".into());
@@ -1053,28 +1080,11 @@ fn install_windows_msi(msi_path: &Path) -> Result<(), String> {
     {
         let pid = std::process::id();
         let exe = std::env::current_exe().map_err(|e| format!("cannot locate current executable: {e}"))?;
+        let fallback_exe = std::env::var_os("ProgramFiles")
+            .filter(|v| !v.is_empty())
+            .map(|pf| PathBuf::from(pf).join("Pedago Trang Tính").join("gridcraft.exe"));
         let script_path = update_cache_dir().join("apply-msi-update.ps1");
-        let script = r#"
-param([int]$AppPid, [string]$MsiPath, [string]$ExePath)
-$ErrorActionPreference = 'Stop'
-if ($MsiPath.Contains('"')) { throw 'Invalid MSI path' }
-for ($i = 0; $i -lt 120; $i++) {
-  if (-not (Get-Process -Id $AppPid -ErrorAction SilentlyContinue)) { break }
-  Start-Sleep -Milliseconds 500
-}
-$quotedMsi = '"' + $MsiPath + '"'
-$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $quotedMsi, '/passive', '/norestart') -Wait -PassThru
-$code = $p.ExitCode
-if ($code -eq 0 -or $code -eq 3010) {
-  if (Test-Path $ExePath) {
-    Start-Process -FilePath $ExePath
-  } else {
-    $pf = Join-Path $env:ProgramFiles 'DuyLong Excel\gridcraft.exe'
-    if (Test-Path $pf) { Start-Process -FilePath $pf }
-  }
-}
-"#;
-        write_script(&script_path, script)?;
+        write_script(&script_path, windows_msi_script())?;
         let mut cmd = Command::new("powershell.exe");
         apply_hidden_window(&mut cmd);
         cmd.args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File"])
@@ -1082,8 +1092,11 @@ if ($code -eq 0 -or $code -eq 3010) {
             .args(["-AppPid", &pid.to_string(), "-MsiPath"])
             .arg(msi_path)
             .arg("-ExePath")
-            .arg(&exe)
-            .stdin(Stdio::null())
+            .arg(&exe);
+        if let Some(fallback) = &fallback_exe {
+            cmd.arg("-FallbackExe").arg(fallback);
+        }
+        cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         cmd.spawn().map_err(|e| format!("failed to launch MSI updater: {e}"))?;
@@ -1474,19 +1487,19 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
     #[test]
     fn url_allowlist_blocks_hostile_and_insecure_urls() {
         assert!(validate_url(DEFAULT_RELEASE_API_URL, false).is_ok());
-        assert!(validate_url("https://github.com/Long2902/gridcraft/releases/download/v0.9.1/app.msi", false).is_ok());
+        assert!(validate_url("https://github.com/Long2902/pedago-trang-tinh/releases/download/v0.9.1/app.msi", false).is_ok());
         assert!(validate_url("https://objects.githubusercontent.com/github-production-release-asset/123", false).is_ok());
         assert!(validate_url("https://release-assets.githubusercontent.com/asset.zip", false).is_ok());
 
         // Must reject insecure schemes, untrusted domains, userinfo spoofing, custom ports, and IPv6 trailing garbage.
         for bad in [
-            "http://api.github.com/repos/Long2902/gridcraft/releases/latest",
+            "http://api.github.com/repos/Long2902/pedago-trang-tinh/releases/latest",
             "http://127.0.0.1:8080/latest.json",
             "file:///etc/passwd",
             "https://evil.com/payload.msi",
             "https://github.com.evil.com/payload.msi",
             "https://github.com@evil.com/payload.msi",
-            "https://github.com:8443/Long2902/gridcraft",
+            "https://github.com:8443/Long2902/pedago-trang-tinh",
             "https://github.com/a\nb",
             "http://[::1]evil.com/payload.msi",
             "https://[::1]garbage/latest",
@@ -1507,7 +1520,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
         // Even with allow_custom=true, HTTPS URLs never allow HTTP redirects.
         assert_eq!(proto_args("https://mirror.example.org/latest.json", true), ("=https", "=https"));
         assert_eq!(proto_args("http://127.0.0.1:8080/latest.json", true), ("=http,https", "=http,https"));
-        assert_eq!(proto_args("https://api.github.com/repos/Long2902/gridcraft/releases/latest", false), ("=https", "=https"));
+        assert_eq!(proto_args("https://api.github.com/repos/Long2902/pedago-trang-tinh/releases/latest", false), ("=https", "=https"));
 
         // Asset filename validation actively rejects path separators.
         assert!(sanitize_asset_name("gridcraft-0.9.1-windows-x64.msi").is_ok());
@@ -1520,7 +1533,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
     fn linux_select_asset_respects_preferred_install_kind() {
         let assets = vec![ReleaseAsset {
             name: "gridcraft-0.9.9-linux-x86_64.AppImage".into(),
-            url: "https://github.com/Long2902/gridcraft/releases/download/v0.9.9/gridcraft-0.9.9-linux-x86_64.AppImage".into(),
+            url: "https://github.com/Long2902/pedago-trang-tinh/releases/download/v0.9.9/gridcraft-0.9.9-linux-x86_64.AppImage".into(),
             size: Some(1234),
         }];
         let (_, kind_appimage) = select_asset(&assets, "linux", "x86_64", InstallKind::LinuxAppImage).unwrap();
@@ -1562,7 +1575,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
 
     #[test]
     fn offline_local_http_check_download_and_checksum_verification() {
-        let payload = b"duylong-excel-release-payload-v0.9.9".to_vec();
+        let payload = b"pedago-trang-tinh-release-payload-v0.9.9".to_vec();
         let mut h = Sha256::new();
         h.update(&payload);
         let good_sha = h.finalize_hex();
@@ -1630,7 +1643,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
         assert_eq!(info.install_kind, InstallKind::WindowsMsi);
         assert_eq!(info.asset_name.as_deref(), Some(asset_name));
 
-        let tmp = std::env::temp_dir().join(format!("duylong-updater-test-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("pedago-updater-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         let part_name = format!("{asset_name}.part.{}", std::process::id());
         let (downloaded, verified_sha) = download_and_verify(&info, &tmp, true, &|_, _| {}).unwrap();
@@ -1675,11 +1688,11 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
         let mut routes = HashMap::new();
         routes.insert(
             "/draft".into(),
-            (200, br#"{"tag_name":"v9.9.9","draft":true,"html_url":"https://github.com/Long2902/gridcraft/releases"}"#.to_vec()),
+            (200, br#"{"tag_name":"v9.9.9","draft":true,"html_url":"https://github.com/Long2902/pedago-trang-tinh/releases"}"#.to_vec()),
         );
         routes.insert(
             "/same".into(),
-            (200, br#"{"tag_name":"v0.9.0","draft":false,"html_url":"https://github.com/Long2902/gridcraft/releases"}"#.to_vec()),
+            (200, br#"{"tag_name":"v0.9.0","draft":false,"html_url":"https://github.com/Long2902/pedago-trang-tinh/releases"}"#.to_vec()),
         );
         let (base, handle) = serve_routes(routes, 2);
         assert!(check_latest_from(&format!("{base}/draft"), "0.9.0", true, "linux", "x86_64", InstallKind::LinuxAppImage).unwrap().is_none());
@@ -1725,10 +1738,21 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *./gridcraft-0.
         assert!(script.contains("Move-Item -LiteralPath $pair[1] -Destination $pair[0] -Force"));
         assert!(script.contains("Remove-Item -LiteralPath $PSCommandPath -Force"));
 
+        // All PowerShell scripts MUST remain 100% pure ASCII for Windows PowerShell 5.1 safety.
+        assert!(script.is_ascii(), "windows_portable_script must be 100% pure ASCII");
+        let msi_script = windows_msi_script();
+        assert!(msi_script.is_ascii(), "windows_msi_script must be 100% pure ASCII");
+        assert!(msi_script.contains("param([int]$AppPid, [string]$MsiPath, [string]$ExePath, [string]$FallbackExe = '')"));
+        assert!(msi_script.contains("Test-Path -LiteralPath $FallbackExe"));
+        let dl_script = windows_http_download_script();
+        assert!(dl_script.is_ascii(), "windows_http_download_script must be 100% pure ASCII");
+        assert!(dl_script.contains("$env:PEDAGO_DL_URL"));
+        assert!(dl_script.contains("$env:PEDAGO_ALLOW_CUSTOM"));
+
         // Rust-side executable name validation accepts renamed exes with spaces/brackets and rejects traversal/control chars.
         assert_eq!(validate_windows_exe_name("gridcraft.exe").unwrap(), "gridcraft.exe");
-        assert_eq!(validate_windows_exe_name("Duy Long Excel.exe").unwrap(), "Duy Long Excel.exe");
-        assert_eq!(validate_windows_exe_name("Duy Long Excel [Portable].exe").unwrap(), "Duy Long Excel [Portable].exe");
+        assert_eq!(validate_windows_exe_name("Pedago Trang Tính.exe").unwrap(), "Pedago Trang Tính.exe");
+        assert_eq!(validate_windows_exe_name("Pedago Trang Tính [Portable].exe").unwrap(), "Pedago Trang Tính [Portable].exe");
         for bad in [
             "",
             "   ",

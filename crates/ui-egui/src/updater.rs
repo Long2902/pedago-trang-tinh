@@ -325,7 +325,7 @@ pub fn banner(app: &mut SheetApp, ui: &mut Ui) {
     let (bg, border) = if is_warn { (t.notice_warn_bg, t.notice_warn_border) } else { (t.notice_info_bg, t.notice_info_border) };
     let mut action = BannerAction::None;
 
-    egui::Panel::top("duylong_update_banner").frame(egui::Frame::NONE.fill(bg).inner_margin(egui::Margin::symmetric(12, 4))).show(ui, |ui| {
+    egui::Panel::top("pedago_update_banner").frame(egui::Frame::NONE.fill(bg).inner_margin(egui::Margin::symmetric(12, 4))).show(ui, |ui| {
         let bar = ui.max_rect();
         ui.painter().rect_stroke(bar, 0.0, Stroke::new(1.0, border), StrokeKind::Inside);
         ui.horizontal_centered(|ui| {
@@ -335,7 +335,7 @@ pub fn banner(app: &mut SheetApp, ui: &mut Ui) {
             match &status {
                 UpdateStatus::Available(info) => {
                     ui.label(
-                        egui::RichText::new(format!("DuyLong Excel v{} is available (current: v{}).", info.latest_version, info.current_version))
+                        egui::RichText::new(format!("Pedago Trang Tính v{} is available (current: v{}).", info.latest_version, info.current_version))
                             .font(theme::ui_font(12.5))
                             .color(t.text),
                     );
@@ -360,14 +360,14 @@ pub fn banner(app: &mut SheetApp, ui: &mut Ui) {
                         Some(tot) => {
                             let pct = ((*downloaded as f64 / tot as f64) * 100.0).clamp(0.0, 100.0);
                             format!(
-                                "Downloading DuyLong Excel v{}… {:.0}% ({} / {})",
+                                "Downloading Pedago Trang Tính v{}… {:.0}% ({} / {})",
                                 info.latest_version,
                                 pct,
                                 format_bytes(*downloaded),
                                 format_bytes(tot)
                             )
                         }
-                        None => format!("Downloading DuyLong Excel v{}… {}", info.latest_version, format_bytes(*downloaded)),
+                        None => format!("Downloading Pedago Trang Tính v{}… {}", info.latest_version, format_bytes(*downloaded)),
                     };
                     ui.label(egui::RichText::new(detail).font(theme::ui_font(12.5)).color(t.text));
                     if let Some(tot) = total.filter(|&tot| tot > 0) {
@@ -395,7 +395,7 @@ pub fn banner(app: &mut SheetApp, ui: &mut Ui) {
                         });
                     } else {
                         ui.label(
-                            egui::RichText::new(format!("DuyLong Excel v{} is downloaded and ready to install.", info.latest_version))
+                            egui::RichText::new(format!("Pedago Trang Tính v{} is downloaded and ready to install.", info.latest_version))
                                 .font(theme::ui_font(12.5))
                                 .color(t.text),
                         );
@@ -460,7 +460,7 @@ pub fn controls_ui(app: &mut SheetApp, ui: &mut Ui) {
             ui.label(egui::RichText::new("Checking for updates…").small().color(t.text_dim));
         }
         UpdateStatus::UpToDate => {
-            ui.label(egui::RichText::new(format!("DuyLong Excel v{current_version} is up to date.")).small().color(t.text_dim));
+            ui.label(egui::RichText::new(format!("Pedago Trang Tính v{current_version} is up to date.")).small().color(t.text_dim));
         }
         UpdateStatus::Available(info) => {
             ui.horizontal(|ui| {

@@ -7,13 +7,13 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>DuyLong Excel</string>
+  <string>Pedago Trang Tính</string>
   <key>CFBundleName</key>
-  <string>DuyLong Excel</string>
+  <string>Pedago Trang Tính</string>
   <key>CFBundleExecutable</key>
-  <string>DuyLong Excel</string>
+  <string>PedagoTrangTinh</string>
   <key>CFBundleIdentifier</key>
-  <string>ai.storyteller.gridcraft</string>
+  <string>vn.pedagooffice.trangtinh</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -29,7 +29,7 @@
   <key>GridCraftBuildCommit</key>
   <string>@BUILD_SHA@</string>
   <key>CFBundleIconFile</key>
-  <string>DuyLong Excel</string>
+  <string>PedagoTrangTinh</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.productivity</string>
   <!-- Must match MACOSX_DEPLOYMENT_TARGET in package.sh. Big Sur is the first release on

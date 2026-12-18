@@ -1915,6 +1915,110 @@ fn samples_build() {
     }
 }
 
+#[test]
+fn pedago_so_diem_sample_and_theme_roundtrip_xlsx() {
+    use std::io::Read as _;
+
+    // 1. Build via `file.new` command (the same path UI/CLI/MCP use).
+    let mut s = Session::new();
+    s.execute("file.new", json!({"sample": "pedago_so_diem"})).unwrap();
+    let d = s.doc().unwrap();
+    let wb = &d.wb;
+
+    // Theme "Pedago Học vụ" with expected colors and default Arial/Calibri fonts.
+    assert_eq!(wb.theme.name, "Pedago Học vụ");
+    assert_eq!(wb.theme.major_font, "Arial");
+    assert_eq!(wb.theme.minor_font, "Calibri");
+    assert_eq!(
+        wb.theme.colors,
+        [0xFFFFFF, 0x111827, 0xF1F5F9, 0x1B3A6B, 0x1F4E8C, 0xB45309, 0x0F766E, 0x2563EB, 0xB91C1C, 0x6D28D9, 0x1D4ED8, 0x5B21B6]
+    );
+
+    // Sheet name, title, table SoDiem, conditional formatting, and column chart at J3.
+    let sh = wb.active().unwrap();
+    assert_eq!(sh.name, "Sổ điểm");
+    assert_eq!(sh.value(CellRef::parse("B2").unwrap()), Value::text("SỔ THEO DÕI ĐIỂM & XẾP LOẠI LỚP 10A1"));
+    assert_eq!(sh.value(CellRef::parse("B3").unwrap()), Value::text("Học kỳ I · Năm học 2026–2027"));
+
+    let (tbl_si, tbl_idx) = wb.table("SoDiem").expect("SoDiem table missing");
+    assert_eq!(tbl_si, 0);
+    let tbl = &sh.tables[tbl_idx];
+    assert_eq!(tbl.range.a1(), "B4:H12");
+    assert_eq!(tbl.style, "TableStyleMedium2");
+    assert!(!sh.cond_formats.is_empty(), "conditional formatting missing");
+    assert_eq!(sh.charts.len(), 1);
+    assert_eq!(sh.charts[0].anchor.cell, CellRef::parse("J3").unwrap());
+    let chart_data = gridcraft_chart::resolve(wb, 0, &sh.charts[0]);
+    assert_eq!(chart_data.categories.len(), 8);
+    assert_eq!(chart_data.series.len(), 1);
+    assert_eq!(chart_data.series[0].values.len(), 8);
+
+    // Zero formula errors anywhere on the sheet.
+    for (cell_ref, cell) in sh.cells.iter() {
+        assert!(
+            !matches!(cell.value, Value::Error(_)),
+            "cell {} evaluated to error {:?} (formula: {:?})",
+            cell_ref.a1(),
+            cell.value,
+            cell.formula
+        );
+    }
+
+    // Verify evaluated values across all 4 classification bands & scholarship tiers.
+    assert_eq!(sh.value(CellRef::parse("F5").unwrap()), Value::number(9.2));
+    assert_eq!(sh.value(CellRef::parse("G5").unwrap()), Value::text("Giỏi"));
+    assert_eq!(sh.value(CellRef::parse("H5").unwrap()), Value::number(1_500_000.0));
+
+    assert_eq!(sh.value(CellRef::parse("F6").unwrap()), Value::number(8.3));
+    assert_eq!(sh.value(CellRef::parse("G6").unwrap()), Value::text("Giỏi"));
+    assert_eq!(sh.value(CellRef::parse("H6").unwrap()), Value::number(800_000.0));
+
+    assert_eq!(sh.value(CellRef::parse("F7").unwrap()), Value::number(7.5));
+    assert_eq!(sh.value(CellRef::parse("G7").unwrap()), Value::text("Khá"));
+    assert_eq!(sh.value(CellRef::parse("H7").unwrap()), Value::number(0.0));
+
+    assert_eq!(sh.value(CellRef::parse("F9").unwrap()), Value::number(6.2));
+    assert_eq!(sh.value(CellRef::parse("G9").unwrap()), Value::text("Đạt"));
+
+    assert_eq!(sh.value(CellRef::parse("F12").unwrap()), Value::number(4.6));
+    assert_eq!(sh.value(CellRef::parse("G12").unwrap()), Value::text("Chưa đạt"));
+    assert_eq!(sh.value(CellRef::parse("H12").unwrap()), Value::number(0.0));
+
+    // Verify Kinh phí học liệu summary formulas.
+    assert_eq!(sh.value(CellRef::parse("D16").unwrap()), Value::number(4_600_000.0));
+    assert_eq!(sh.value(CellRef::parse("C20").unwrap()), Value::number(10_700_000.0));
+    assert_eq!(sh.value(CellRef::parse("D20").unwrap()), Value::number(9_820_000.0));
+    if let Value::Number(pct) = sh.value(CellRef::parse("E20").unwrap()) {
+        assert!((pct - (9_820_000.0 / 10_700_000.0)).abs() < 1e-9);
+    } else {
+        panic!("E20 must be numeric percentage");
+    }
+
+    // 2. Round-trip to .xlsx and verify exact OOXML xl/theme/theme1.xml colors & fonts.
+    let bytes = gridcraft_xlsx::write_xlsx(wb).unwrap();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut theme_xml = String::new();
+    archive.by_name("xl/theme/theme1.xml").unwrap().read_to_string(&mut theme_xml).unwrap();
+    assert!(theme_xml.contains("<a:dk1><a:srgbClr val=\"111827\"/></a:dk1>"), "theme1.xml: {theme_xml}");
+    assert!(theme_xml.contains("<a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1>"), "theme1.xml: {theme_xml}");
+    assert!(theme_xml.contains("<a:dk2><a:srgbClr val=\"1B3A6B\"/></a:dk2>"), "theme1.xml: {theme_xml}");
+    assert!(theme_xml.contains("<a:lt2><a:srgbClr val=\"F1F5F9\"/></a:lt2>"), "theme1.xml: {theme_xml}");
+    assert!(theme_xml.contains("<a:accent1><a:srgbClr val=\"1F4E8C\"/></a:accent1>"), "theme1.xml: {theme_xml}");
+    assert!(theme_xml.contains("<a:majorFont><a:latin typeface=\"Arial\"/>"), "theme1.xml: {theme_xml}");
+    assert!(theme_xml.contains("<a:minorFont><a:latin typeface=\"Calibri\"/>"), "theme1.xml: {theme_xml}");
+
+    let (reopened, _) = gridcraft_xlsx::read_xlsx(&bytes).unwrap();
+    assert_eq!(reopened.theme, wb.theme);
+    assert_eq!(reopened.sheets[0].name, "Sổ điểm");
+    assert_eq!(reopened.sheets[0].value(CellRef::parse("G5").unwrap()), Value::text("Giỏi"));
+    assert_eq!(reopened.sheets[0].value(CellRef::parse("D20").unwrap()), Value::number(9_820_000.0));
+
+    // 3. Explicit majorFont/minorFont override still works with "Pedago Học vụ".
+    s.execute("pageLayout.theme", json!({"name": "Pedago Học vụ", "majorFont": "Georgia", "minorFont": "Times New Roman"})).unwrap();
+    assert_eq!(s.doc().unwrap().wb.theme.major_font, "Georgia");
+    assert_eq!(s.doc().unwrap().wb.theme.minor_font, "Times New Roman");
+}
+
 /// Original minimal BIFF12 records, built in source rather than a vendor workbook fixture.
 fn xlsb_fixture() -> Vec<u8> {
     use std::io::{Cursor, Write};

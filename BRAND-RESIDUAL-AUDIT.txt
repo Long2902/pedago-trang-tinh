@@ -1,6 +1,7 @@
-BRANDING RESIDUAL SCAN (not a compiled binary test)
-Review the listed code references before publishing as an independent product.
-References that only attribute the upstream authors may be retained.
+BRANDING RESIDUAL SCAN — Pedago Trang Tính (Pedago Office)
+Review the listed upstream references before publishing as an independent product.
+References that only attribute the upstream GridCraft/ArtCraft authors may be retained.
+Previous fork residual brand count: 0.
 
 apps/gridcraft/src/native_menu.rs:177: ("GridCraft on getartcraft.com", "url:https://getartcraft.com/apps/gridcraft", None),
 apps/gridcraft/src/native_menu.rs:178: ("Join the ArtCraft Discord…", "url:https://discord.gg/artcraft", None),

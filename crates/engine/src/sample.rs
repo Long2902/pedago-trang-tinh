@@ -8,7 +8,12 @@ use serde_json::json;
 
 use crate::{DocState, Session};
 
-pub const SAMPLES: &[(&str, &str)] = &[("budget", "Household Budget"), ("sales", "Quarterly Sales Dashboard"), ("grades", "Gradebook")];
+pub const SAMPLES: &[(&str, &str)] = &[
+    ("budget", "Household Budget"),
+    ("sales", "Quarterly Sales Dashboard"),
+    ("grades", "Gradebook"),
+    ("pedago_so_diem", "Sổ điểm & Kinh phí"),
+];
 
 pub fn title(name: &str) -> String {
     SAMPLES.iter().find(|(n, _)| *n == name).map(|(_, t)| t.to_string()).unwrap_or_else(|| "Sample".into())
@@ -23,6 +28,7 @@ pub fn build(name: &str) -> Option<Workbook> {
             "budget" => "Budget".into(),
             "sales" => "Sales".into(),
             "grades" => "Grades".into(),
+            "pedago_so_diem" => "Sổ điểm".into(),
             _ => return None,
         };
     }
@@ -31,6 +37,7 @@ pub fn build(name: &str) -> Option<Workbook> {
         "budget" => budget(&mut s),
         "sales" => sales(&mut s),
         "grades" => grades(&mut s),
+        "pedago_so_diem" => pedago_so_diem(&mut s),
         _ => false,
     };
     if !ok {
@@ -203,6 +210,113 @@ fn grades(s: &mut Session) -> bool {
         json!({"range": "G2:G9", "rule": {"type": "cellIs", "operator": "equal", "value": "A", "preset": "greenFillDarkGreenText"}}),
     );
     ok &= run(s, "home.conditionalFormat", json!({"range": "F2:F9", "rule": {"type": "dataBar", "color": "#63BE7B"}}));
+    ok
+}
+
+fn pedago_so_diem(s: &mut Session) -> bool {
+    let mut ok = run(s, "pageLayout.theme", json!({"name": "Pedago Học vụ"}));
+    ok &= run(s, "range.setValues", json!({"range": "B2", "values": [["SỔ THEO DÕI ĐIỂM & XẾP LOẠI LỚP 10A1"]]}));
+    ok &= run(s, "home.cellStyle", json!({"range": "B2", "name": "Title"}));
+    ok &= run(s, "range.setValues", json!({"range": "B3", "values": [["Học kỳ I · Năm học 2026–2027"]]}));
+    ok &= run(s, "home.cellStyle", json!({"range": "B3", "name": "Explanatory Text"}));
+
+    let students = json!([
+        ["Họ và tên", "Thường xuyên", "Giữa kỳ", "Cuối kỳ", "Điểm TB", "Xếp loại", "Học bổng"],
+        ["Nguyễn Minh Anh", 9.2, 8.8, 9.4],
+        ["Trần Hoàng Nam", 8.0, 8.2, 8.5],
+        ["Lê Thị Thu Hà", 7.5, 7.0, 7.8],
+        ["Phạm Đức Huy", 8.8, 8.6, 9.0],
+        ["Hoàng Khánh Linh", 6.5, 6.0, 6.2],
+        ["Vũ Quang Minh", 7.0, 7.4, 7.6],
+        ["Đỗ Ngọc Ánh", 8.2, 8.0, 8.4],
+        ["Bùi Tuấn Kiệt", 4.8, 4.5, 4.6],
+    ]);
+    ok &= run(s, "range.setValues", json!({"range": "B4", "values": students}));
+    for r in 5..=12 {
+        ok &= run(s, "cell.set", json!({"cell": format!("F{r}"), "input": format!("=ROUND((C{r}+D{r}*2+E{r}*3)/6,1)")}));
+        ok &= run(
+            s,
+            "cell.set",
+            json!({"cell": format!("G{r}"), "input": format!("=IF(F{r}>=8,\"Giỏi\",IF(F{r}>=6.5,\"Khá\",IF(F{r}>=5,\"Đạt\",\"Chưa đạt\")))")}),
+        );
+        ok &= run(s, "cell.set", json!({"cell": format!("H{r}"), "input": format!("=IF(F{r}>=8.5,1500000,IF(F{r}>=8,800000,0))")}));
+    }
+    ok &= run(s, "insert.table", json!({"range": "B4:H12", "style": "TableStyleMedium2", "name": "SoDiem"}));
+    ok &= run(s, "home.numberFormat", json!({"range": "C5:F12", "code": "0.0"}));
+    ok &= run(s, "home.numberFormat", json!({"range": "H5:H12", "code": "#,##0 \"₫\""}));
+
+    // Summary table: Kinh phí học liệu (B15:E20)
+    ok &= run(s, "range.setValues", json!({"range": "B14", "values": [["Kinh phí học liệu"]]}));
+    ok &= run(s, "home.cellStyle", json!({"range": "B14", "name": "Heading 2"}));
+    let expenses = json!([
+        ["Hạng mục kinh phí", "Dự toán", "Thực chi", "Tỷ lệ sử dụng"],
+        ["Học bổng khuyến khích", 5000000],
+        ["In ấn đề kiểm tra & phiếu học tập", 1800000, 1650000],
+        ["Sách tham khảo & học liệu số", 2400000, 2150000],
+        ["Thiết bị dạy học & đồ dùng lớp", 1500000, 1420000],
+        ["Tổng cộng"],
+    ]);
+    ok &= run(s, "range.setValues", json!({"range": "B15", "values": expenses}));
+    ok &= run(s, "cell.set", json!({"cell": "D16", "input": "=SUM(H5:H12)"}));
+    for r in 16..=19 {
+        ok &= run(s, "cell.set", json!({"cell": format!("E{r}"), "input": format!("=D{r}/C{r}")}));
+    }
+    ok &= run(s, "cell.set", json!({"cell": "C20", "input": "=SUM(C16:C19)"}));
+    ok &= run(s, "cell.set", json!({"cell": "D20", "input": "=SUM(D16:D19)"}));
+    ok &= run(s, "cell.set", json!({"cell": "E20", "input": "=D20/C20"}));
+    ok &= run(s, "home.cellStyle", json!({"range": "B15:E15", "name": "Heading 3"}));
+    ok &= run(s, "home.cellStyle", json!({"range": "B20:E20", "name": "Total"}));
+    ok &= run(s, "home.numberFormat", json!({"range": "C16:D20", "code": "#,##0 \"₫\""}));
+    ok &= run(s, "home.numberFormat", json!({"range": "E16:E20", "code": "0.0%"}));
+    ok &= run(s, "home.borders", json!({"range": "B15:E20", "preset": "outside"}));
+
+    // Conditional formatting
+    ok &= run(s, "home.conditionalFormat", json!({"range": "F5:F12", "rule": {"type": "dataBar", "color": "#1F4E8C"}}));
+    ok &= run(
+        s,
+        "home.conditionalFormat",
+        json!({"range": "G5:G12", "rule": {"type": "cellIs", "operator": "equal", "value": "Giỏi", "preset": "greenFillDarkGreenText"}}),
+    );
+    ok &= run(
+        s,
+        "home.conditionalFormat",
+        json!({"range": "G5:G12", "rule": {"type": "cellIs", "operator": "equal", "value": "Chưa đạt", "preset": "lightRedFillDarkRedText"}}),
+    );
+
+    // Column widths
+    ok &= run(s, "home.columnWidth", json!({"cols": "A:A", "width": 20}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "B:B", "width": 210}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "C:E", "width": 116}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "F:G", "width": 96}));
+    ok &= run(s, "home.columnWidth", json!({"cols": "H:H", "width": 120}));
+
+    // Column chart at J3 comparing Điểm TB
+    ok &= run(
+        s,
+        "insert.chart",
+        json!({"range": "B4:F12", "type": "column", "title": "Điểm TB học sinh lớp 10A1", "at": "J3", "width": 460, "height": 300}),
+    );
+    if let Ok(d) = s.doc_mut() {
+        let wb = Arc::make_mut(&mut d.wb);
+        if let Some(sh) = wb.sheet_mut(0) {
+            let sh_ref = gridcraft_formula::quote_sheet(&sh.name);
+            if let Some(c) = sh.charts.last_mut() {
+                c.series = vec![gridcraft_model::Series {
+                    name: Some(format!("{sh_ref}!$F$4")),
+                    categories: Some(format!("{sh_ref}!$B$5:$B$12")),
+                    values: format!("{sh_ref}!$F$5:$F$12"),
+                    bubble_sizes: None,
+                    color: None,
+                    secondary: false,
+                    kind: None,
+                    smooth: false,
+                    trendlines: Vec::new(),
+                }];
+            }
+        }
+    }
+
+    ok &= run(s, "selection.set", json!({"cell": "B2"}));
     ok
 }
 

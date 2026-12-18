@@ -370,11 +370,13 @@ pub fn themes() -> Vec<(&'static str, [u32; 12])> {
         ("Ocean", [0xFFFFFF, 0x0B1E2D, 0xE8F1F7, 0x123A5A, 0x1F78B4, 0x33A6CC, 0x52C7B8, 0x3B5BA5, 0xF2A65A, 0x8E6CB8, 0x1A6FA8, 0x6A7FB0]),
         ("Orchid", [0xFFFFFF, 0x24152B, 0xF3EDF6, 0x4B2C5E, 0x8E44AD, 0xC56CF0, 0xF78FB3, 0x3DC1D3, 0xF5CD79, 0x63CDDA, 0x7E3FA0, 0xB066B0]),
         ("Graphite", [0xFFFFFF, 0x111111, 0xEDEDED, 0x333333, 0x595959, 0x7F7F7F, 0xA5A5A5, 0x3C78D8, 0xCC4125, 0x6AA84F, 0x3C78D8, 0x8E7CC3]),
+        ("Pedago Học vụ", [0xFFFFFF, 0x111827, 0xF1F5F9, 0x1B3A6B, 0x1F4E8C, 0xB45309, 0x0F766E, 0x2563EB, 0xB91C1C, 0x6D28D9, 0x1D4ED8, 0x5B21B6]),
     ]
 }
 
 fn theme(s: &mut Session, p: &Json) -> Result<Json> {
     let name = str_param(p, "name").unwrap_or("Craft").to_string();
+    let name_lc = name.to_lowercase();
     let colors = p
         .get("colors")
         .and_then(Json::as_array)
@@ -382,10 +384,15 @@ fn theme(s: &mut Session, p: &Json) -> Result<Json> {
             let v: Vec<u32> = a.iter().filter_map(|c| c.as_str().and_then(|h| u32::from_str_radix(h.trim_start_matches('#'), 16).ok())).collect();
             <[u32; 12]>::try_from(v).ok()
         })
-        .or_else(|| themes().into_iter().find(|(n, _)| n.eq_ignore_ascii_case(&name)).map(|(_, c)| c))
+        .or_else(|| themes().into_iter().find(|(n, _)| n.to_lowercase() == name_lc).map(|(_, c)| c))
         .ok_or_else(|| bad("pageLayout.theme", format!("unknown theme `{name}`")))?;
-    let major = str_param(p, "majorFont").map(str::to_string);
-    let minor = str_param(p, "minorFont").map(str::to_string);
+    let is_pedago = name_lc == "pedago học vụ";
+    let major = str_param(p, "majorFont")
+        .map(str::to_string)
+        .or_else(|| (is_pedago && p.get("majorFont").is_none()).then(|| "Arial".to_string()));
+    let minor = str_param(p, "minorFont")
+        .map(str::to_string)
+        .or_else(|| (is_pedago && p.get("minorFont").is_none()).then(|| "Calibri".to_string()));
     edit(s, |cx| {
         cx.wb.theme.name = name.clone();
         cx.wb.theme.colors = colors;

@@ -1,4 +1,4 @@
-name: DuyLong Excel Release
+name: Pedago Trang Tính Release
 
 on:
   push:
@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: duylong-release-${{ github.ref }}
+  group: pedago-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -128,7 +128,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: duylong-excel-windows-x64
+          name: pedago-trang-tinh-windows-x64
           path: |
             dist/release/*.msi
             dist/release/*-portable.zip
@@ -165,7 +165,7 @@ jobs:
               'release', 'create', $env:RELEASE_TAG,
               '--draft',
               '--target', $env:TARGET_SHA,
-              '--title', "DuyLong Excel v$env:RELEASE_VERSION",
+              '--title', "Pedago Trang Tính v$env:RELEASE_VERSION",
               '--generate-notes'
             )
             if ($env:RELEASE_PRERELEASE -eq 'true') {
