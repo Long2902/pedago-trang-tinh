@@ -19,13 +19,12 @@ pub const DEFAULT_RELEASE_API_URL: &str = "https://api.github.com/repos/Long2902
 pub const UPDATE_URL_ENV: &str = "PEDAGO_UPDATE_URL";
 pub const DISABLE_AUTO_UPDATE_ENV: &str = "PEDAGO_DISABLE_AUTO_UPDATE";
 
-const ALLOWED_GITHUB_HOSTS: [&str; 6] = [
+const ALLOWED_GITHUB_HOSTS: [&str; 5] = [
     "api.github.com",
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
     "github-releases.githubusercontent.com",
-    "raw.githubusercontent.com",
 ];
 
 #[cfg(target_os = "windows")]
@@ -312,7 +311,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
 /// Parses `SHA256SUMS.txt` (`<hex>  <filename>` or `<hex> *<filename>`) for `asset_name`.
 pub fn parse_sha256sums(content: &str, asset_name: &str) -> Option<String> {
     let want = asset_name.trim();
-    for line in content.lines() {
+    for line in content.trim_start_matches('\u{feff}').lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -660,8 +659,7 @@ $allowed = @(
   'github.com',
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com',
-  'github-releases.githubusercontent.com',
-  'raw.githubusercontent.com'
+  'github-releases.githubusercontent.com'
 )
 $allowCustom = ($env:PEDAGO_ALLOW_CUSTOM -eq '1')
 $uri = [Uri]$env:PEDAGO_DL_URL
@@ -1066,6 +1064,12 @@ if ($code -eq 0 -or $code -eq 3010) {
     Start-Process -FilePath $FallbackExe
   }
 }
+if ($MsiPath -and (Test-Path -LiteralPath $MsiPath)) {
+  Remove-Item -LiteralPath $MsiPath -Force -ErrorAction SilentlyContinue
+}
+if ($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
+  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+}
 "#
 }
 
@@ -1083,7 +1087,7 @@ fn install_windows_msi(msi_path: &Path) -> Result<(), String> {
         let fallback_exe = std::env::var_os("ProgramFiles")
             .filter(|v| !v.is_empty())
             .map(|pf| PathBuf::from(pf).join("Pedago Trang Tính").join("gridcraft.exe"));
-        let script_path = update_cache_dir().join("apply-msi-update.ps1");
+        let script_path = update_cache_dir().join(format!("apply-msi-update-{pid}.ps1"));
         write_script(&script_path, windows_msi_script())?;
         let mut cmd = Command::new("powershell.exe");
         apply_hidden_window(&mut cmd);

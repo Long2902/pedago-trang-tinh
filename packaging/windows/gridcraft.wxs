@@ -22,7 +22,7 @@
       Scope="perMachine"
       Compressed="yes"
       Language="1033">
-    <SummaryInformation Codepage="1252" Description="Pedago Trang Tinh spreadsheet" Manufacturer="Pedago Office" />
+    <SummaryInformation Codepage="1252" Description="Pedago Trang Tinh spreadsheet" Comments="Pedago Trang Tinh installer" Manufacturer="Pedago Office" />
     <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other
          (MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3). -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
